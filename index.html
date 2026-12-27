@@ -17126,11 +17126,13 @@ async function addFiles(input){
   for(const f of files){
     const buf=await f.arrayBuffer();let text;
     try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf);}catch{text=new TextDecoder('windows-1252').decode(buf);}
-    const games=parsePGN(text);
+    let games=null;
+    try{const j=JSON.parse(text.replace(/^\uFEFF/,''));if(Array.isArray(j))games=j.filter(g=>g&&g.tags&&Array.isArray(g.moves)).map(g=>({notes:{},...g}));}catch{}
+    if(!games)games=parsePGN(text);
     for(let i=0;i<games.length;i++){
       const g=games[i],k=gameKey(g);
       if(have.has(k)){dup++;continue;}
-      classify(g);have.add(k);lib.push(g);added++;
+      if(!g.eco)classify(g);have.add(k);lib.push(g);added++;
       if(i%50===49){$('lib-st').textContent='Sorting '+added+' games…';await new Promise(r=>setTimeout(r));}
     }
   }
