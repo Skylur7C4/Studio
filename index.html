@@ -235,7 +235,7 @@ body[data-view=grave]{--sq-lt:#46586a;--sq-dk:#1a222e}
       <div class="hist" id="hst"><small style="color:var(--mt)">No moves played yet.</small></div>
     </div>
     <section class="box" id="lib">
-      <div class="bar"><strong>Game Library</strong><label class="btn">Upload PGN<input type="file" accept=".pgn,text/plain" multiple hidden onchange="addFiles(this)"></label><input class="sel-ui" id="lib-q" type="search" placeholder="Search player, ECO, opening" oninput="showLib()"><button class="btn" onclick="clearLib()">Clear library</button></div>
+      <div class="bar"><strong>Game Library</strong><label class="btn">Upload PGN<input type="file" multiple hidden onchange="addFiles(this)"></label><input class="sel-ui" id="lib-q" type="search" placeholder="Search player, ECO, opening" oninput="showLib()"><button class="btn" onclick="clearLib()">Clear library</button></div>
       <div id="lib-st" aria-live="polite"></div><div id="lib-list"></div>
     </section>
     <section class="box" id="tac">
