@@ -152,7 +152,7 @@ body[data-view=grave]{--sq-lt:#46586a;--sq-dk:#1a222e}
       <button class="btn act" id="mp" onclick="setMode('play')">Play</button>
       <button class="btn" id="me" onclick="setMode('edit')">Setup</button>
       <button class="btn" id="mm" onclick="setMode('mark')">Mark</button>
-      <button class="btn" id="bo" onclick="sov=!sov;this.textContent='Overlays: '+(sov?'ON':'OFF');drawOv()">Overlays: ON</button>
+      <button class="btn" id="bo" onclick="sov=!sov;this.textContent='Overlays: '+(sov?'ON':'OFF');drawOv()">Overlays: OFF</button>
     </div>
     <div class="bar"><button class="btn an-btn" id="turn-btn" onclick="setTurn(trn==='w'?'b':'w')" hidden></button></div>
     <div class="bar" id="nav" hidden><button class="btn" onclick="goPly(0)" aria-label="Start">⏮</button><button class="btn" onclick="goPly(hist.length-1)" aria-label="Back">◀</button><button class="btn" onclick="goPly(hist.length+1)" aria-label="Forward">▶</button><button class="btn" onclick="goPly(1e4)" aria-label="End">⏭</button></div>
@@ -16037,7 +16037,7 @@ function pcSVG(code){
   };
   return '<svg class="pc-svg" viewBox="0 0 45 45"><g fill="'+fill+'" stroke="'+strk+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+(shapes[code[1]]||'')+'</g></svg>';
 }
-let pos={},trn='w',castle='KQkq',ep=null,flp=false,md='play',ppc='wK',mkType='k',sel=null,lst=null,sov=true,autoOv=true,sfOn=false,tbOn=false,ov={k:[],m:[],a:[],b:[],c:[],r:[]},hist=[],autoTimer=null,hm=0,fm=1,gen=0;
+let pos={},trn='w',castle='KQkq',ep=null,flp=false,md='play',ppc='wK',mkType='k',sel=null,lst=null,sov=false,autoOv=true,sfOn=false,tbOn=false,ov={k:[],m:[],a:[],b:[],c:[],r:[]},hist=[],autoTimer=null,hm=0,fm=1,gen=0;
 function init(){
   const pal=$('pal-pc');
   ['wK','wP','wQ','wR','wB','wN','bK','bP','bQ','bR','bB','bN'].forEach((c,i)=>{
