@@ -17444,32 +17444,51 @@ const KD=[[2,1],[1,2],[-1,2],[-2,1],[-2,-1],[-1,-2],[1,-2],[2,-1]];
 const kAlg=q=>FL[q.c]+(8-q.r),kObj=q=>({r:8-q[1],c:q.charCodeAt(0)-97});
 const kNb=(q,v)=>KD.map(([r,c])=>({r:q.r+r,c:q.c+c})).filter(n=>n.r>=0&&n.r<8&&n.c>=0&&n.c<8&&!v.has(n.r*8+n.c));
 const kQd=q=>(q.r<4?0:2)+(q.c<4?0:1);
-const kRc=q=>(((q.r%4===0||q.r%4===3)&&(q.c%4===0||q.c%4===3))||((q.r%4===1||q.r%4===2)&&(q.c%4===1||q.c%4===2))?'S':'D')+((q.r+q.c)%2);
-function kSolve(a,m2,e,ms){
-  const end=performance.now()+ms,eId=e.r*8+e.c;
-  while(performance.now()<end){
-    const v=new Set([a.r*8+a.c,m2.r*8+m2.c]),p=[a,m2];let c=m2,ok=1;
-    for(let k=2;k<64;k++){
-      const ns=kNb(c,v).filter(n=>!(n.r*8+n.c===eId&&k<63));
-      let b=null,bs=1e9;
-      for(const n of ns){
-        v.add(n.r*8+n.c);const w=kNb(n,v).length;v.delete(n.r*8+n.c);
-        if(!w&&k<62)continue;
-        const sc=w*10-(kQd(n)===kQd(c)?2.5:0)-(kRc(n)===kRc(c)?2:0)+Math.random()*2.2;
-        if(sc<bs){bs=sc;b=n;}
-      }
-      if(!b){ok=0;break;}
-      c=b;v.add(c.r*8+c.c);p.push(c);
-    }
-    if(ok&&p.length===64&&p[63].r*8+p[63].c===eId)return p;
-  }
-  return null;
-}
+let knLast=0;
+async function knPause(){if(performance.now()-knLast<30)return;await new Promise(f=>setTimeout(f));knLast=performance.now();}
+/* Quadrant system: in each 4x4 quadrant there are four closed 4-square loops (two squares, two diamonds) */
+const kSys=q=>['ABCD','CDAB','BADC','DCBA'][q.r%4][q.c%4];
+const kBlk=q=>kQd(q)+kSys(q);
+const kAdj=[...Array(64)].map((_,i)=>kNb({r:i>>3,c:i&7},new Set()).map(n=>n.r*8+n.c));
+const kInfo=[...Array(64)].map((_,i)=>({s:kSys({r:i>>3,c:i&7}),b:kBlk({r:i>>3,c:i&7})}));
+/* 1 if stepping a→b breaks the system, given squares left per loop and per system */
+const kCost=(a,b,bl,sl)=>bl[kInfo[a].b]?+(kInfo[b].b!==kInfo[a].b):sl[kInfo[a].s]?+(kInfo[b].s!==kInfo[a].s):0;
+function kBreaks(path){const bl={},sl={};for(const x of kInfo){bl[x.b]=4;sl[x.s]=16;}let n=0,prev=null;
+  for(const q of path){const o=kObj(q),i=o.r*8+o.c;if(prev!==null)n+=kCost(prev,i,bl,sl);bl[kInfo[i].b]--;sl[kInfo[i].s]--;prev=i;}return n;}
+/* one randomised search for a tour with fewer than `limit` breaks */
+function kSolve(start,end,limit,nodes){
+  const used=new Array(64).fill(false),path=[start],bl={},sl={};
+  for(const x of kInfo){bl[x.b]=4;sl[x.s]=16;}
+  const mark=(i,v)=>{used[i]=v;bl[kInfo[i].b]+=v?-1:1;sl[kInfo[i].s]+=v?-1:1;};
+  mark(start,true);
+  const go=(c,cost)=>{
+    if(path.length===64)return true;
+    if(--nodes<0)return false;
+    const list=[];
+    for(const n of kAdj[c]){if(used[n]||(n===end&&path.length<63))continue;
+      const k=cost+kCost(c,n,bl,sl);if(k>=limit)continue;
+      let w=0;for(const m of kAdj[n])if(!used[m])w++;
+      if(!w&&path.length<63)continue;
+      if(n!==end&&path.length<62&&!kAdj[end].some(m=>m!==n&&!used[m]))continue;
+      list.push([n,k,(k-cost)*100+w*10+Math.random()*9]);}
+    list.sort((a,b)=>a[2]-b[2]);
+    for(const[n,k]of list){mark(n,true);path.push(n);if(go(n,k))return true;path.pop();mark(n,false);if(nodes<0)break;}
+    return false;};
+  return go(start,0)?path.map(i=>FL[i&7]+(8-(i>>3))):null;}
+/* keep searching for `ms`, returning up to six of the most systematic routes */
+async function kRoutes(a,e,ms,stop){
+  const end=performance.now()+ms,s=a.r*8+a.c,t=e.r*8+e.c,found=new Map();let best=64;
+  for(let i=0;performance.now()<end;i++){await knPause();if(stop())break;const back=i%2,p=kSolve(back?t:s,back?s:t,Math.min(64,best+1),4000);if(!p)continue;
+    if(back)p.reverse();
+    const n=kBreaks(p);if(n<best){best=n;found.clear();}found.set(p.join(),p);if(found.size>=6&&best===0)break;}
+  return[...found.values()].slice(0,6);}
+
 function knMode(m){
   kn=kn===m?'':m;$('kn-op').innerHTML='';$('kn-mv').textContent=$('dg-mv').textContent=$('kn-st').textContent=$('dg-st').textContent='';focus=null;knS=knE=null;knT=[];knRun++;sel=null;
   $('kn-map').classList.toggle('act',kn==='map');$('kn-tour').classList.toggle('act',kn==='tour');$('dg-map').classList.toggle('act',kn==='diag');
   document.querySelector('.bw').classList[kn?'add':'remove']('kn');
-  knSay(kn==='map'?'Click a square to place the knight.':kn==='tour'?'Click a Start square.':kn==='diag'?'Tap a square to map its diagonals.':'');
+  if($('mkn'))$('mkn').hidden=!(kn==='map'||kn==='tour');
+  knSay(kn==='map'?'Click a square to place the knight.':kn==='tour'?'Tap a start square.':kn==='diag'?'Tap a square to map its diagonals.':'');
   render();
 }
 function knSay(t){$(kn==='diag'?'dg-st':'kn-st').textContent=t;}
@@ -17477,18 +17496,15 @@ function knClick(q){
   if(kn==='diag'){knS=q;knSay('Diagonals through '+q+'.');drawOv();return;}
   if(kn==='map'){knS=q;knSay('Knight on '+q+'. Numbers are the fewest moves to each square; blue is one move.');drawOv();return;}
   const run=++knRun;
-  if(!knS||knE){knS=q;knE=null;knT=[];knSay('Start: '+q+'. Now pick an End square of the opposite color.');drawOv();return;}
+  if(!knS||knE){knS=q;knE=null;knT=[];knSay('Start: '+q+'. Now pick an end square of the opposite color.');drawOv();return;}
   if(shade(q)===shade(knS)){knSay('Same color as '+knS+'. Pick the opposite color.');return;}
   knE=q;knSay('Calculating '+knS+' → '+q+'…');drawOv();
-  setTimeout(()=>{
+  setTimeout(async()=>{
     if(run!==knRun)return;
-    const a=kObj(knS),e=kObj(knE),seen=new Set(),first=kNb(a,new Set()).filter(m=>kAlg(m)!==knE);
-    knT=[];knI=0;
-    for(let i=0;i<18&&knT.length<6&&first.length;i++){
-      const t=kSolve(a,first[i%first.length],e,40);if(!t)continue;
-      const path=t.map(kAlg),key=path.join();if(!seen.has(key)){seen.add(key);knT.push(path);}
-    }
-    knSay(knT.length?knT.length+' routes: '+knS+' → '+knE:'No route found this try. Click '+knE+' again.');
+    const found=await kRoutes(kObj(knS),kObj(knE),1500,()=>run!==knRun);
+    if(run!==knRun)return;
+    knT=found;knI=0;
+    knSay(knT.length?knT.length+(knT.length===1?' route: ':' routes: ')+knS+' → '+knE:'No route found this try. Tap '+knE+' again.');
     if(!knT.length)knE=null;
     drawOv();
   },15);
@@ -17517,12 +17533,11 @@ function drawKnight(s){
     box(knS,'#2e7d32');text(knS,knS,34);}
   if(kn==='tour'){
     h+='<path d="M400 0V800M0 400H800" stroke="#000" stroke-width="4" opacity=".5"/>';
-    if(knS)box(knS,'rgba(46,125,50,.85)');if(knE)box(knE,'rgba(198,40,40,.85)');
+    if(knS)box(knS,'rgba(46,125,50,.45)');if(knE)box(knE,'rgba(198,40,40,.45)');
     const t=knT[knI];
     if(t){
-      h+='<polyline fill="none" stroke="#1565c0" stroke-width="3" opacity=".35" points="'+t.map(q=>xy(q).cx+','+xy(q).cy).join(' ')+'"/>';
       t.forEach((q,i)=>text(q,i+1,30));
-      const line=t.map((q,i)=>(i+1)+'.'+q).join(' ');mvs.textContent=line;
+      const line=t.map((q,i)=>(i+1)+'.'+q).join(' '),n=kBreaks(t);mvs.textContent=(n?'Leaves the system '+n+(n>1?' times. ':' time. '):'Follows the system throughout. ')+line;
       const btn=(label,fn,on)=>{const b=document.createElement('button');b.className='btn'+(on?' act':'');b.textContent=label;b.onclick=fn;op.appendChild(b);};
       knT.forEach((r,i)=>btn('Option '+(i+1),()=>{knI=i;drawOv();},i===knI));
       btn('Copy moves',()=>navigator.clipboard.writeText(line));
@@ -18396,7 +18411,7 @@ body[data-view=goth]{--bg:#06070a;--pn:#06070a;--cd:#121722;--bd:#1b2a2c;--tx:#d
 [data-view=goth] .bw .pc-svg>g[fill="#1e1e1e"]{fill:#070a0d}
 [data-view=goth] .bw .pc-svg{filter:drop-shadow(0 0 3px rgba(56,255,168,.9))}
 [data-view=goth] .sq.sel{background:rgba(56,255,168,.35)!important}
-#mtop,#mctl,#mhead,#mfocus,#sym-bar{display:none}
+#mtop,#mctl,#mhead,#mfocus,#sym-bar,#mkn{display:none}
 #sym-key [data-k]{cursor:pointer;padding:3px 4px;border-radius:4px}#sym-key [data-k]:hover,#sym-key [data-k].on{background:rgba(255,213,0,.2)}#sym-key small{color:var(--mt);font-family:system-ui,sans-serif}
 button.sure{color:#f0b94b!important;border-color:#f0b94b!important}
 @media(max-width:899px){
@@ -18408,6 +18423,10 @@ body>header{display:none}
 #stage{justify-content:flex-start;padding:0 4px}
 #stage>*{order:3}#stage>.bw{order:1;width:100%}#stage>#mctl{order:2;display:flex;gap:8px;width:100%}
 #mctl .nav{flex:1;min-height:60px;font-size:2.2rem;line-height:1}
+#stage>#mkn:not([hidden]){order:2;display:block;width:100%;background:var(--cd);border-radius:10px;padding:8px 10px;font-size:.85rem;line-height:1.4;text-align:left}
+#mkn [data-kx]{float:right;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;min-width:44px;min-height:44px;margin:0 0 4px 8px;font-size:1.1rem;cursor:pointer}
+#mkn #kn-st{min-height:44px}#mkn #kn-op{justify-content:flex-start;clear:both;margin-top:6px}#mkn #kn-op .btn{min-height:44px;flex:1 0 auto}
+#mkn #kn-mv{max-height:84px;margin-top:6px}
 #stage>#sym-bar:not([hidden]){order:2;display:flex;gap:6px;width:100%}
 #sym-bar button{background:var(--cd);color:var(--tx);border:1px solid var(--bd);border-radius:12px;min-width:48px;min-height:52px;font-size:1.5rem;cursor:pointer}
 #sym-bar [data-sy=all]{flex:1;min-width:0;font-size:.85rem;line-height:1.35;padding:4px 8px}
@@ -18435,6 +18454,10 @@ const chip=make('mfocus','<i class="dot"></i><span></span><div><button data-fa="
 const analyse=()=>{[...document.querySelectorAll('#side .tabs button')].find(x=>x.textContent==='Analyse')?.click();};
 const sbar=make('sym-bar','<button data-sy="prev" aria-label="Previous family">\u2039</button><button data-sy="all" aria-live="polite"></button><button data-sy="next" aria-label="Next family">\u203a</button><button data-sy="off" aria-label="Turn symmetry map off">\u2715</button>');sbar.hidden=true;stage.append(sbar);
 sbar.addEventListener('click',e=>{const a=e.target.closest('[data-sy]')?.dataset.sy;if(a==='prev')symStep(-1);else if(a==='next')symStep(1);else if(a==='all')symPick('');else if(a==='off')toggleSym();});
+const mkn=make('mkn','<button data-kx aria-label="Close knight tool">\u2715</button>');mkn.hidden=true;stage.append(mkn);
+const labBox=$('kn-st').parentNode,labParts=[$('kn-st'),$('kn-op'),$('kn-mv')],narrow=matchMedia('(max-width:899px)');
+const placeLab=()=>(narrow.matches?mkn:labBox).append(...labParts);narrow.addEventListener('change',placeLab);placeLab();
+mkn.querySelector('[data-kx]').addEventListener('click',()=>{if(kn)knMode(kn);});
 chip.addEventListener('click',e=>{const a=e.target.dataset.fa;if(a==='clear'){focus=null;$('nt').querySelectorAll('[data-c].on').forEach(x=>x.classList.remove('on'));drawOv();}else if(a==='back'){open('panel');analyse();const l=$('nt').querySelector('[data-c].on');if(l)l.scrollIntoView({block:'center'});else $('nt').scrollIntoView();}});
 const open=w=>{b.classList.remove('mmore','mmenu','mgames','mpanel');if(w)b.classList.add('mmenu','m'+w);};
 document.addEventListener('click',e=>{const t=e.target,m=t.closest('[data-m]')?.dataset.m;
