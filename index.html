@@ -17,6 +17,7 @@ h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mt)
 .bw{position:relative;width:100%;aspect-ratio:1;max-width:480px;margin:0 auto;border:3px solid #3c3934;border-radius:4px;overflow:hidden;user-select:none}
 .brd{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%}
 .sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.sq.sym::before{content:"";position:absolute;inset:7%;z-index:1;pointer-events:none;border:clamp(3px,.7vmin,6px) solid var(--fam);border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.65),inset 0 0 0 1px rgba(0,0,0,.65)}
 .sq.lt{background:var(--sq-lt)}.sq.dk{background:var(--sq-dk)}
 .sq.sel{background:rgba(20,85,30,.5)!important}
 
@@ -65,7 +66,7 @@ details{margin-bottom:6px}summary{cursor:pointer;color:#f0b94b;font-weight:700;m
 .note{max-height:65dvh}
 #eco,#tbx{font-size:.8rem;line-height:1.5}#tbx ul{margin:4px 0 4px 16px}#tbx .chip{margin-right:4px}
 #tac{font-size:.8rem;line-height:1.5}#tac ul{margin-left:16px}
-.bw.kn .pc-svg{visibility:hidden}#kn-mv,#dg-mv{font:.76rem/1.5 monospace;max-height:170px;overflow-y:auto}#kn-mv p,#dg-mv p{margin:3px 0}#kn-mv i,#dg-mv i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.bw.kn .pc-svg{visibility:hidden}#kn-mv,#dg-mv{font:.76rem/1.5 monospace;max-height:170px;overflow-y:auto}#kn-mv p,#dg-mv p{margin:3px 0}#sym-key{font:.76rem/1.5 monospace}#sym-key p{margin:3px 0}#kn-mv i,#dg-mv i,#sym-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 #lib{font-size:.8rem}#lib-list{max-height:320px;overflow-y:auto}#lib-list button{display:block;width:100%;text-align:left;margin:2px 0}
 </style>
 <style>
@@ -174,13 +175,18 @@ body[data-view=grave]{--sq-lt:#46586a;--sq-dk:#1a222e}
     <div class="bw"><div class="brd" id="brd"></div><svg id="qv" viewBox="0 0 800 800" aria-hidden="true"></svg><svg id="ov" viewBox="0 0 800 800"></svg></div>
     <div class="box" id="cg-tip" style="font-size:.8rem" aria-live="polite" hidden></div>
     <div class="box" style="font-size:.8rem">
-      <div class="bar"><strong>Knight Lab</strong><button class="btn" id="kn-map" onclick="knMode('map')">Distance map</button><button class="btn" id="kn-tour" onclick="knMode('tour')">Knight’s tour</button></div>
+      <div class="bar"><strong>Knight Lab</strong><button class="btn" id="kn-map" onclick="knMode('map')">Distance map</button><button class="btn" id="kn-tour" onclick="knMode('tour')">Knight’s tour</button><button class="btn" id="sym-kn" onclick="toggleSym()" aria-pressed="false">Symmetry</button></div>
       <div id="kn-st" aria-live="polite"></div><div class="bar" id="kn-op"></div><div id="kn-mv"></div>
     </div>
     <div class="box" style="font-size:.8rem">
       <div class="bar"><strong>Diagonals</strong><button class="btn" id="dg-map" onclick="knMode('diag')">Map diagonals</button></div>
       <p>Tap the button, then tap any square to see both diagonals that cross it.</p>
       <div id="dg-st" aria-live="polite"></div><div id="dg-mv"></div>
+    </div>
+    <div class="box" style="font-size:.8rem">
+      <div class="bar"><strong>Symmetry map</strong><button class="btn" id="sym-btn" onclick="toggleSym()" aria-pressed="false">OFF</button></div>
+      <p>Squares that mirror or rotate into one another get a frame of the same color. It also works with Knight Lab.</p>
+      <div id="sym-key" hidden></div>
     </div>
     <div class="box" style="font-size:.8rem">
       <div class="bar"><strong>Corresponding Squares</strong><button class="btn" id="cs-btn" onclick="toggleCorr()">OFF</button></div>
@@ -16070,6 +16076,18 @@ function init(){
   });
   pFEN(START_FEN);render();runDeepAnalysis(false);evalAll();
 }
+// Reset on the main board: asks for a second tap only when there is something to lose
+function quickReset(b){
+  const sure=b.classList.contains('sure'),fresh=!hist.length&&!rv&&!puz&&$('ls-sel').value===''&&tFEN()===START_FEN;
+  clearTimeout(b.t);
+  const calm=()=>{b.classList.remove('sure');b.textContent='Reset';};
+  if(!sure&&!fresh){b.classList.add('sure');b.textContent='Sure?';b.t=setTimeout(calm,3000);return;}
+  calm();
+  if(kn)knMode(kn);
+  if(corr){corr='';$('cs-btn').textContent='OFF';$('cs-btn').classList.remove('act');}
+  if(md!=='play')setMode('play');
+  startNewGame();
+}
 function startNewGame(){
   closeGame();
   stopAutoPlay();lst=null;ep=null;hist=[];sel=null;autoOv=true;
@@ -16200,6 +16218,8 @@ function render(){
     if(fi===0)d.innerHTML+='<span class="crd r">'+rk+'</span>';
     if(ri===7)d.innerHTML+='<span class="crd f">'+fl+'</span>';
     if(pos[sq])d.innerHTML+=pcSVG(pos[sq]);
+    // a solid frame looks the same on light and dark squares and leaves the square's own colour showing
+    if(sym){const k=symKey(sq);if(!symOnly||k===symOnly){d.classList.add('sym');d.style.setProperty('--fam','rgb('+SYM_RGB[k]+')');}}
     d.onclick=()=>onSq(sq);brd.appendChild(d);
   }));
   $('trn-w').classList.toggle('act',trn==='w');$('trn-b').classList.toggle('act',trn==='b');
@@ -16217,6 +16237,34 @@ function toggleQuad(){
   quad=!quad;const b=$('qd-btn');
   b.textContent='Quadrants: '+(quad?'ON':'OFF');b.classList.toggle('act',quad);b.setAttribute('aria-pressed',quad);drawOv();
 }
+// Symmetry map: squares that mirror or turn into one another share a frame colour
+let sym=false,symOnly='';
+const SYM_RGB={k00:'230,25,50',k01:'0,215,255',k02:'255,222,0',k03:'150,45,205',k11:'0,155,60',k12:'255,130,0',k13:'255,135,205',k22:'255,255,255',k23:'145,250,0',k33:'30,85,235'};
+const SYM_NAME={k00:'Red',k01:'Light blue',k02:'Yellow',k03:'Purple',k11:'Green',k12:'Orange',k13:'Pink',k22:'White',k23:'Lime',k33:'Blue'};
+const symKey=q=>{const f=q.charCodeAt(0)-97,r=q[1]-1;return'k'+[Math.min(f,7-f),Math.min(r,7-r)].sort().join('');};
+function toggleSym(){
+  sym=!sym;$('sym-btn').textContent=sym?'ON':'OFF';
+  for(const id of['sym-btn','sym-kn']){$(id).classList.toggle('act',sym);$(id).setAttribute('aria-pressed',sym);}
+  const key=$('sym-key');key.hidden=!sym;if(!sym)symOnly='';
+  if(!key.childElementCount){const all=FL.flatMap(f=>[1,2,3,4,5,6,7,8].map(r=>f+r));
+    for(const[k,c]of Object.entries(SYM_RGB))key.insertAdjacentHTML('beforeend','<p data-k="'+k+'" tabindex="0" role="button"><i style="background:rgb('+c+')"></i><b>'+SYM_NAME[k]+':</b> '+all.filter(q=>symKey(q)===k).join(' ')+'</p>');
+    key.insertAdjacentHTML('afterbegin','<small>Tap a row to show only that family. Tap it again for all.</small>');
+    const tap=e=>{const p=e.target.closest('[data-k]');if(!p||e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();symPick(symOnly===p.dataset.k?'':p.dataset.k);};
+    key.addEventListener('click',tap);key.addEventListener('keydown',tap);}
+  symPick(symOnly);
+}
+// Show one family, or all of them when k is empty
+function symPick(k){
+  symOnly=k;
+  $('sym-key').querySelectorAll('[data-k]').forEach(p=>{p.classList.toggle('on',p.dataset.k===k);p.setAttribute('aria-pressed',p.dataset.k===k);});
+  const bar=$('sym-bar');
+  if(bar){
+    bar.hidden=!sym;const row=k&&$('sym-key').querySelector('[data-k='+k+']');
+    bar.querySelector('[data-sy=all]').innerHTML=row?row.innerHTML:'<b>All families</b><br>Arrows show one at a time';
+  }
+  render();
+}
+function symStep(d){const o=['',...Object.keys(SYM_RGB)];symPick(o[(o.indexOf(symOnly)+d+o.length)%o.length]);}
 function quadSVG(){return'<path d="M400 0V800M0 400H800"/>';}
 // Board views: colours and setting only, chosen from the menu under the board
 function setView(v){
@@ -17452,7 +17500,10 @@ function drawKnight(s){
   if(kn==='map'&&knS){const d={[knS]:0},todo=[knS];
     while(todo.length){const q=todo.shift();for(const n of kNb(kObj(q),new Set()).map(kAlg))if(!(n in d)){d[n]=d[q]+1;todo.push(n);}}
     const col=['','#3b82f6','#22c55e','#f59e0b','#ec4899','#8b5cf6','#ef4444'],word=['','Ones','Twos','Threes','Fours','Fives','Sixes'];
-    for(const[q,v]of Object.entries(d)){box(q,v?col[v]+'80':'#2e7d32');text(q,v||'♞',v?36:60);}
+    for(const[q,v]of Object.entries(d)){
+      if(sym&&v){const{cx,cy}=xy(q);h+='<circle cx="'+cx+'" cy="'+cy+'" r="27" fill="'+col[v]+'" stroke="#fff" stroke-width="3"/>';}
+      else box(q,v?col[v]+'80':'#2e7d32');
+      text(q,v||'♞',v?36:60);}
     const max=Math.max(4,...Object.values(d));
     for(let v=1;v<=max;v++){const g=Object.keys(d).filter(q=>d[q]===v).sort();
       mvs.insertAdjacentHTML('beforeend','<p><i style="background:'+col[v]+'"></i><b>'+word[v]+' ('+g.length+'):</b> '+(g.join(', ')||'none')+'</p>');}}
@@ -18304,18 +18355,19 @@ init();
   const flip=[...tools.children].find(b=>(b.getAttribute('onclick')||'').includes('flp=!flp'));
   const newBar=$('mp').parentNode,turnBar=$('turn-btn').parentNode,leg=q('.leg'),an=q('h2 .an-btn'),lib=$('lib');
   const search=$('lib-q'),tabs=el('div','lib-tabs');lib.querySelector('.bar').after(search,tabs);
-  const ctl=el('div','',$('nav'),flip,$('qd-btn'),$('kr-btn'),$('view-sel'));ctl.className='bar';
+  const reset=el('button','rs-btn','Reset');reset.className='btn';reset.onclick=()=>quickReset(reset);
+  const ctl=el('div','',$('nav'),reset,flip,$('qd-btn'),$('kr-btn'),$('view-sel'));ctl.className='bar';
   const stage=el('main','stage',$('gm-info'),$('op-line'),q('.bw'),ctl,$('kr-st'),turnBar,$('cg-tip'));
   const groups={
     Moves:[$('hst').parentNode,$('eco')],
     Analyse:[an,$('engine'),box('tbm'),$('tbx'),$('live'),$('tac')],
-    Learn:[box('ls-sel'),box('cs-btn'),box('kn-st')],
-    Diagonals:[box('dg-st')],
+    Learn:[box('ls-sel'),box('cs-btn')],
+    Maps:[box('kn-st'),box('dg-st'),box('sym-key')],
     Board:[newBar,$('ed'),tools,leg]
   };
   const bar=el('div',''),side=el('aside','side',bar);bar.className='tabs';
   const show=name=>{
-    if(kn==='diag'&&name!=='Diagonals')knMode('diag');
+    if(kn==='diag'&&name!=='Maps')knMode('diag');
     for(const[k,list]of Object.entries(groups))list.forEach(e=>e.classList.toggle('off',k!==name));
     $('nt').classList.toggle('off',name!=='Learn'&&name!=='Analyse');
     [...bar.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===name));
@@ -18344,7 +18396,9 @@ body[data-view=goth]{--bg:#06070a;--pn:#06070a;--cd:#121722;--bd:#1b2a2c;--tx:#d
 [data-view=goth] .bw .pc-svg>g[fill="#1e1e1e"]{fill:#070a0d}
 [data-view=goth] .bw .pc-svg{filter:drop-shadow(0 0 3px rgba(56,255,168,.9))}
 [data-view=goth] .sq.sel{background:rgba(56,255,168,.35)!important}
-#mtop,#mctl,#mhead,#mfocus{display:none}
+#mtop,#mctl,#mhead,#mfocus,#sym-bar{display:none}
+#sym-key [data-k]{cursor:pointer;padding:3px 4px;border-radius:4px}#sym-key [data-k]:hover,#sym-key [data-k].on{background:rgba(255,213,0,.2)}#sym-key small{color:var(--mt);font-family:system-ui,sans-serif}
+button.sure{color:#f0b94b!important;border-color:#f0b94b!important}
 @media(max-width:899px){
 body>header{display:none}
 #mtop{display:flex;align-items:center;gap:10px;padding:6px 8px}
@@ -18354,7 +18408,12 @@ body>header{display:none}
 #stage{justify-content:flex-start;padding:0 4px}
 #stage>*{order:3}#stage>.bw{order:1;width:100%}#stage>#mctl{order:2;display:flex;gap:8px;width:100%}
 #mctl .nav{flex:1;min-height:60px;font-size:2.2rem;line-height:1}
-#mctl button[data-m=report]{font-size:.95rem;font-weight:700;padding:0 10px}
+#stage>#sym-bar:not([hidden]){order:2;display:flex;gap:6px;width:100%}
+#sym-bar button{background:var(--cd);color:var(--tx);border:1px solid var(--bd);border-radius:12px;min-width:48px;min-height:52px;font-size:1.5rem;cursor:pointer}
+#sym-bar [data-sy=all]{flex:1;min-width:0;font-size:.85rem;line-height:1.35;padding:4px 8px}
+#sym-bar i{display:inline-block;width:.8em;height:.8em;border-radius:3px;margin-right:.45em}
+#mctl button[data-m=report],#mctl button[data-m=reset]{font-size:.95rem;font-weight:700;padding:0 8px;min-width:60px}
+#rs-btn{display:none}
 #stage>#mfocus:not([hidden]){order:2;display:block;width:100%;background:var(--cd);border-radius:10px;padding:8px 10px;font-size:.9rem;line-height:1.4;text-align:left}
 #mfocus .dot{display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:.45em}
 #mfocus button{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;min-height:44px;padding:6px 12px;margin:6px 6px 0 0;font:inherit;cursor:pointer}
@@ -18369,20 +18428,23 @@ body.mgames #side-lib,body.mpanel #side{display:flex!important;flex-direction:co
 (()=>{const b=document.body,$=id=>document.getElementById(id),stage=$('stage'),app=$('app');if(!stage||!app)return;
 const make=(id,html)=>{const d=document.createElement('div');d.id=id;d.innerHTML=html;return d;};
 const top=make('mtop','<button data-m="games" aria-label="Menu">\u2630</button><b>Positional Studio</b>');
-const ctl=make('mctl','<button class="nav" data-m="back" aria-label="Back">\u2039</button><button class="nav" data-m="fwd" aria-label="Forward">\u203a</button><button data-m="report">Report</button><button data-m="more" aria-label="More">\u22ef</button>');
+const ctl=make('mctl','<button class="nav" data-m="back" aria-label="Back">\u2039</button><button class="nav" data-m="fwd" aria-label="Forward">\u203a</button><button data-m="report">Report</button><button data-m="reset">Reset</button><button data-m="more" aria-label="More">\u22ef</button>');
 const head=make('mhead','<button data-m="games">Games</button><button data-m="panel">Panel</button><button data-m="close">\u2715</button>');
 app.before(top);stage.append(ctl);b.append(head);
 const chip=make('mfocus','<i class="dot"></i><span></span><div><button data-fa="back">Back to report</button><button data-fa="clear">Clear</button></div>');chip.hidden=true;stage.append(chip);
 const analyse=()=>{[...document.querySelectorAll('#side .tabs button')].find(x=>x.textContent==='Analyse')?.click();};
+const sbar=make('sym-bar','<button data-sy="prev" aria-label="Previous family">\u2039</button><button data-sy="all" aria-live="polite"></button><button data-sy="next" aria-label="Next family">\u203a</button><button data-sy="off" aria-label="Turn symmetry map off">\u2715</button>');sbar.hidden=true;stage.append(sbar);
+sbar.addEventListener('click',e=>{const a=e.target.closest('[data-sy]')?.dataset.sy;if(a==='prev')symStep(-1);else if(a==='next')symStep(1);else if(a==='all')symPick('');else if(a==='off')toggleSym();});
 chip.addEventListener('click',e=>{const a=e.target.dataset.fa;if(a==='clear'){focus=null;$('nt').querySelectorAll('[data-c].on').forEach(x=>x.classList.remove('on'));drawOv();}else if(a==='back'){open('panel');analyse();const l=$('nt').querySelector('[data-c].on');if(l)l.scrollIntoView({block:'center'});else $('nt').scrollIntoView();}});
 const open=w=>{b.classList.remove('mmore','mmenu','mgames','mpanel');if(w)b.classList.add('mmenu','m'+w);};
 document.addEventListener('click',e=>{const t=e.target,m=t.closest('[data-m]')?.dataset.m;
   if(t.closest('#mtop,#mctl,#mhead')&&m){
     if(m==='back')goPly(hist.length-1);else if(m==='fwd')goPly(hist.length+1);
     else if(m==='report'){open('panel');analyse();if(!puz){if($('sfv')&&seen.an===tFEN())showSF();else runDeepAnalysis(true);}$('nt').scrollIntoView();}
+    else if(m==='reset'){open();quickReset(t.closest('button'));}
     else if(m==='more'){open();b.classList.toggle('mmore',!ctl.dataset.on);}
     else open(m==='close'?'':m);
-  }else if(t.closest('#lib-list .game,#kn-map,#kn-tour,#dg-map'))open();
+  }else if(t.closest('#lib-list .game,#kn-map,#kn-tour,#dg-map,#sym-btn,#sym-kn,#sym-key [data-k]'))open();
   else if(!t.closest('body>header,#stage>.bar'))b.classList.remove('mmore');
 },false);
 document.addEventListener('change',e=>{if(e.target.matches('#ls-sel,#cs-study'))open();});
