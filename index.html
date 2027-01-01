@@ -17487,7 +17487,7 @@ function knMode(m){
   kn=kn===m?'':m;$('kn-op').innerHTML='';$('kn-mv').textContent=$('dg-mv').textContent=$('kn-st').textContent=$('dg-st').textContent='';focus=null;knS=knE=null;knT=[];knRun++;sel=null;
   $('kn-map').classList.toggle('act',kn==='map');$('kn-tour').classList.toggle('act',kn==='tour');$('dg-map').classList.toggle('act',kn==='diag');
   document.querySelector('.bw').classList[kn?'add':'remove']('kn');
-  if($('mkn'))$('mkn').hidden=!(kn==='map'||kn==='tour');
+  if($('mkn'))$('mkn').hidden=!kn;
   knSay(kn==='map'?'Click a square to place the knight.':kn==='tour'?'Tap a start square.':kn==='diag'?'Tap a square to map its diagonals.':'');
   render();
 }
@@ -17511,14 +17511,14 @@ function knClick(q){
 }
 function drawKnight(s){
   const op=$('kn-op'),mvs=$('kn-mv');let h='';op.innerHTML='';mvs.textContent='';
-  const box=(q,fill)=>{const{x,y}=xy(q);h+='<rect x="'+x+'" y="'+y+'" width="100" height="100" fill="'+fill+'"/>';};
+  const frame=(q,col,w)=>{const{x,y}=xy(q),i=(sym?17:3)+w/2;h+='<rect x="'+(x+i)+'" y="'+(y+i)+'" width="'+(100-2*i)+'" height="'+(100-2*i)+'" rx="6" fill="none" stroke="'+col+'" stroke-width="'+w+'"/>';};
   const text=(q,t,size)=>{const{cx,cy}=xy(q);h+='<text x="'+cx+'" y="'+(cy+size/3)+'" text-anchor="middle" font-size="'+size+'" font-weight="700" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">'+t+'</text>';};
   if(kn==='map'&&knS){const d={[knS]:0},todo=[knS];
     while(todo.length){const q=todo.shift();for(const n of kNb(kObj(q),new Set()).map(kAlg))if(!(n in d)){d[n]=d[q]+1;todo.push(n);}}
     const col=['','#3b82f6','#22c55e','#f59e0b','#ec4899','#8b5cf6','#ef4444'],word=['','Ones','Twos','Threes','Fours','Fives','Sixes'];
     for(const[q,v]of Object.entries(d)){
-      if(sym&&v){const{cx,cy}=xy(q);h+='<circle cx="'+cx+'" cy="'+cy+'" r="27" fill="'+col[v]+'" stroke="#fff" stroke-width="3"/>';}
-      else box(q,v?col[v]+'80':'#2e7d32');
+      if(v){const{cx,cy}=xy(q);h+='<circle cx="'+cx+'" cy="'+cy+'" r="27" fill="'+col[v]+'" stroke="#fff" stroke-width="3"/>';}
+      else frame(q,'#2e7d32',10);
       text(q,v||'♞',v?36:60);}
     const max=Math.max(4,...Object.values(d));
     for(let v=1;v<=max;v++){const g=Object.keys(d).filter(q=>d[q]===v).sort();
@@ -17526,14 +17526,14 @@ function drawKnight(s){
   if(kn==='diag'&&knS){const out=$('dg-mv');out.textContent='';const f0=knS.charCodeAt(0)-97,r0=+knS[1]-1;
     [[1,'#3b82f6'],[-1,'#f59e0b']].forEach(([dir,c])=>{const g=[];
       for(let r=0;r<8;r++){const f=f0+dir*(r-r0);if(f>=0&&f<8)g.push(FL[f]+(r+1));}
-      g.forEach(q=>{if(q!==knS)box(q,c+'99');});
+      g.forEach(q=>{if(q!==knS)frame(q,c,8);});
       const one=g.length<2,A=xy(g[0]),Z=xy(g[g.length-1]);
-      if(!one)h+='<line x1="'+A.cx+'" y1="'+A.cy+'" x2="'+Z.cx+'" y2="'+Z.cy+'" stroke="'+c+'" stroke-width="10" stroke-linecap="round"/>';
+      if(!one)h+='<line x1="'+A.cx+'" y1="'+A.cy+'" x2="'+Z.cx+'" y2="'+Z.cy+'" stroke="'+c+'" stroke-width="6" stroke-linecap="round" opacity=".8"/>';
       out.insertAdjacentHTML('beforeend','<p><i style="background:'+c+'"></i><b>'+(one?'No second diagonal (corner square)':g[0]+'–'+g[g.length-1]+' ('+g.length+' squares):')+'</b> '+(one?'':g.join(', '))+'</p>');});
-    box(knS,'#2e7d32');text(knS,knS,34);}
+    frame(knS,'#2e7d32',12);text(knS,knS,34);}
   if(kn==='tour'){
     h+='<path d="M400 0V800M0 400H800" stroke="#000" stroke-width="4" opacity=".5"/>';
-    if(knS)box(knS,'rgba(46,125,50,.45)');if(knE)box(knE,'rgba(198,40,40,.45)');
+    if(knS)frame(knS,'#2e7d32',10);if(knE)frame(knE,'#c62828',10);
     const t=knT[knI];
     if(t){
       t.forEach((q,i)=>text(q,i+1,30));
@@ -18367,7 +18367,7 @@ function openLesson(i){
   corr='';$('cs-btn').textContent='OFF';$('cs-btn').classList.remove('act');
   openGame({tags:{FEN:fen,White:title,Black:'lesson'},moves,notes,eco:'book'});
   if(libNow){libNow=null;showLib();}$('ls-sel').value=i;autoOv=false;ov={k:[],m:[],a:[],b:[],c:[],r:[],...marks};if(!sov){sov=lessonOv=true;$('bo').textContent='Overlays: ON';}drawOv();
-  $('nt').innerHTML='<h3>'+title+'</h3><p>'+idea+'</p><h4>How to use it</h4><p>'+use+'</p><p><small>'+(legend||'Green KEY, purple CRIT, blue PLAN mark important squares. In chapter 10, a white circle is a White king square and the black circle with the same label is its partner.'+(moves.length?' Press ▶ to play the line.':''))+'</small></p>';
+  rv.about=$('nt').innerHTML='<h3>'+title+'</h3><p>'+idea+'</p><h4>How to use it</h4><p>'+use+'</p><p><small>'+(legend||'Green KEY, purple CRIT, blue PLAN mark important squares. In chapter 10, a white circle is a White king square and the black circle with the same label is its partner.'+(moves.length?' Press ▶ to play the line.':''))+'</small></p>';
 }
 document.addEventListener('click',e=>{const t=e.target.closest('#op-line,#mtop b');if(t&&t.dataset.alt)t.textContent=t.textContent===t.dataset.main?t.dataset.alt:t.dataset.main;});
 const ecoReady=loadEco();
@@ -18422,7 +18422,7 @@ body[data-view=goth]{--bg:#06070a;--pn:#06070a;--cd:#121722;--bd:#1b2a2c;--tx:#d
 [data-view=goth] .bw .pc-svg>g[fill="#1e1e1e"]{fill:#070a0d}
 [data-view=goth] .bw .pc-svg{filter:drop-shadow(0 0 3px rgba(56,255,168,.9))}
 [data-view=goth] .sq.sel{background:rgba(56,255,168,.35)!important}
-#mtop,#mctl,#mhead,#mfocus,#sym-bar,#mkn{display:none}
+#mtop,#mctl,#mhead,#mfocus,#sym-bar,#mkn,#mgame{display:none}
 #sym-key [data-k]{cursor:pointer;padding:3px 4px;border-radius:4px}#sym-key [data-k]:hover,#sym-key [data-k].on{background:rgba(255,213,0,.2)}#sym-key small{color:var(--mt);font-family:system-ui,sans-serif}
 button.sure{color:#f0b94b!important;border-color:#f0b94b!important}
 @media(max-width:899px){
@@ -18436,8 +18436,16 @@ body>header{display:none}
 #mctl .nav{flex:1;min-height:60px;font-size:2.2rem;line-height:1}
 #stage>#mkn:not([hidden]){order:2;display:block;width:100%;background:var(--cd);border-radius:10px;padding:8px 10px;font-size:.85rem;line-height:1.4;text-align:left}
 #mkn [data-kx]{float:right;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;min-width:44px;min-height:44px;margin:0 0 4px 8px;font-size:1.1rem;cursor:pointer}
-#mkn #kn-st{min-height:44px}#mkn #kn-op{justify-content:flex-start;clear:both;margin-top:6px}#mkn #kn-op .btn{min-height:44px;flex:1 0 auto}
+#mkn #kn-st:not(:empty),#mkn #dg-st:not(:empty){min-height:44px}#mkn .bar:empty{display:none}#mkn #dg-mv{font-size:.85rem;max-height:none}#mkn #kn-op{justify-content:flex-start;clear:both;margin-top:6px}#mkn #kn-op .btn{min-height:44px;flex:1 0 auto}
 #mkn #kn-mv{max-height:84px;margin-top:6px}
+#stage>#mgame:not([hidden]){order:2;display:block;width:100%;background:var(--cd);border-radius:10px;padding:8px 10px;font-size:.9rem;line-height:1.4;text-align:left}
+#stage.hasgame>#gm-info{display:none}
+#mgame small{color:var(--mt)}
+#mgame .mg-note{margin-top:6px;font-style:italic}
+#mgame .mg-moves{position:relative;display:flex;flex-wrap:wrap;gap:4px;max-height:132px;overflow-y:auto;margin-top:6px}
+#mgame .mg-moves button{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;min-height:40px;min-width:48px;padding:4px 8px;font:inherit;cursor:pointer}
+#mgame .mg-moves button.on{border:2px solid var(--ac);font-weight:700}
+#mgame .mg-about{margin-top:8px;border-top:1px solid var(--bd)}#mgame .mg-about h4{font-size:.85rem;color:#f0b94b;margin:8px 0 4px;text-transform:uppercase}#mgame .mg-about p{margin-top:6px}
 #stage>#sym-bar:not([hidden]){order:2;display:flex;gap:6px;width:100%}
 #sym-bar button{background:var(--cd);color:var(--tx);border:1px solid var(--bd);border-radius:12px;min-width:48px;min-height:52px;font-size:1.5rem;cursor:pointer}
 #sym-bar [data-sy=all]{flex:1;min-width:0;font-size:.85rem;line-height:1.35;padding:4px 8px}
@@ -18465,10 +18473,44 @@ const chip=make('mfocus','<i class="dot"></i><span></span><div><button data-fa="
 const analyse=()=>{[...document.querySelectorAll('#side .tabs button')].find(x=>x.textContent==='Analyse')?.click();};
 const sbar=make('sym-bar','<button data-sy="prev" aria-label="Previous family">\u2039</button><button data-sy="all" aria-live="polite"></button><button data-sy="next" aria-label="Next family">\u203a</button><button data-sy="off" aria-label="Turn symmetry map off">\u2715</button>');sbar.hidden=true;stage.append(sbar);
 sbar.addEventListener('click',e=>{const a=e.target.closest('[data-sy]')?.dataset.sy;if(a==='prev')symStep(-1);else if(a==='next')symStep(1);else if(a==='all')symPick('');else if(a==='off')toggleSym();});
-const mkn=make('mkn','<button data-kx aria-label="Close knight tool">\u2715</button>');mkn.hidden=true;stage.append(mkn);
+const mkn=make('mkn','<button data-kx aria-label="Close map">\u2715</button>');mkn.hidden=true;stage.append(mkn);
 const labBox=$('kn-st').parentNode,labParts=[$('kn-st'),$('kn-op'),$('kn-mv')],narrow=matchMedia('(max-width:899px)');
-const placeLab=()=>(narrow.matches?mkn:labBox).append(...labParts);narrow.addEventListener('change',placeLab);placeLab();
+const dgBox=$('dg-st').parentNode,dgParts=[$('dg-st'),$('dg-mv')];
+const placeLab=()=>{(narrow.matches?mkn:labBox).append(...labParts);(narrow.matches?mkn:dgBox).append(...dgParts);};narrow.addEventListener('change',placeLab);placeLab();
 mkn.querySelector('[data-kx]').addEventListener('click',()=>{if(kn)knMode(kn);});
+const mg=make('mgame','');mg.hidden=true;stage.append(mg);
+let mgDue=false;
+const paintGame=()=>{
+  mgDue=false;
+  const line=rv?rv.moves:hist.concat(redo.length&&redo.at(-1).e.fen===tFEN()?redo.map(r=>r.e).reverse():[]);
+  const show=!puz&&!!(rv||line.length);
+  mg.hidden=!show;stage.classList.toggle('hasgame',show);
+  if(!show){mg.textContent='';return;}
+  let at=0;if(rv){while(at<hist.length&&at<line.length&&hist[at].uci===line[at].uci)at++;}else at=hist.length;
+  const s0=rv?JSON.parse(rv.states[0]):null,b0=s0?(s0.trn==='b'?1:0):((hist.length%2===0)===(trn==='w')?0:1),n0=s0&&s0.fm||1;
+  let head='<b>Moves</b>',note='',about='';
+  if(rv){
+    const t=rv.g.tags,ok=v=>!!v&&!/^[?.\s*-]*$/.test(v);
+    if(rv.about){head='<b>'+esc(t.White)+'</b>';about=rv.about.replace(/<h3>[\s\S]*?<\/h3>/,'');}
+    else{
+      const who=(p,e)=>esc(ok(p)?p:'?')+(ok(e)?' ('+esc(e)+')':'');
+      head='<b>'+who(t.White,t.WhiteElo)+' \u2013 '+who(t.Black,t.BlackElo)+'</b> '+esc(t.Result||'');
+      for(const row of[[t.Event,t.Site,t.Date,ok(t.Round)?'Round '+t.Round:''],[rv.g.eco,rv.g.opening]]){const x=row.filter(ok).map(esc).join(' \u00b7 ');if(x)head+='<br><small>'+x+'</small>';}
+    }
+    if(hist.length>at)note='You are trying your own line. Tap \u2039 to go back to the game.';
+    else note=esc((rv.g.notes[at]||'')+(rv.bad||''));
+    if(note)note='<div class="mg-note">'+note+'</div>';
+  }
+  const chips=line.map((m,i)=>{const k=i+b0,num=Math.floor(k/2)+n0,pre=k%2===0?num+'. ':i===0?num+'\u2026 ':'';
+    return'<button data-ply="'+(i+1)+'"'+(i+1===at?' class="on" aria-current="step"':'')+'>'+pre+esc(m.san)+'</button>';}).join('');
+  mg.innerHTML='<div>'+head+'</div>'+note+(chips?'<div class="mg-moves">'+chips+'</div>':'')+(about?'<div class="mg-about">'+about+'</div>':'');
+  const list=mg.querySelector('.mg-moves'),on=list?.querySelector('.on');
+  if(on)list.scrollTop=on.offsetTop-(list.clientHeight-on.offsetHeight)/2;
+};
+const gameWatch=new MutationObserver(()=>{if(!mgDue){mgDue=true;requestAnimationFrame(paintGame);}});
+gameWatch.observe($('hst'),{childList:true});gameWatch.observe($('gm-info'),{childList:true});
+mg.addEventListener('click',e=>{const p=e.target.closest('[data-ply]')?.dataset.ply;if(p)goPly(+p);});
+paintGame();
 chip.addEventListener('click',e=>{const a=e.target.dataset.fa;if(a==='clear'){focus=null;$('nt').querySelectorAll('[data-c].on').forEach(x=>x.classList.remove('on'));drawOv();}else if(a==='back'){open('panel');analyse();const l=$('nt').querySelector('[data-c].on');if(l)l.scrollIntoView({block:'center'});else $('nt').scrollIntoView();}});
 const open=w=>{b.classList.remove('mmore','mmenu','mgames','mpanel');if(w)b.classList.add('mmenu','m'+w);};
 document.addEventListener('click',e=>{const t=e.target,m=t.closest('[data-m]')?.dataset.m;
